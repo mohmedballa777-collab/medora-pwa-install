@@ -4,11 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b5f66" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="MEDORA" />
   <title>MEDORA — إدارة المجمع الطبي</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -497,31 +492,39 @@
     html, body {
       margin: 0;
       padding: 0;
-      min-height: 100%;
+      width: 100%;
+      height: 100%;
+      max-height: 100%;
+      position: fixed;
+      inset: 0;
       font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
       background: var(--bg-outer);
       color: var(--text);
-      overflow-x: hidden;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-overflow-scrolling: auto;
     }
 
     body {
       display: block;
-      min-height: 100dvh;
+      touch-action: manipulation;
     }
 
     .app-shell {
+      position: fixed;
+      inset: 0;
       width: 100%;
       max-width: 460px;
       margin: 0 auto;
-      height: 100dvh;
-      max-height: 100dvh;
+      height: 100%;
+      max-height: 100%;
       background: var(--bg-app-grad);
       display: flex;
       flex-direction: column;
-      position: relative;
       box-shadow: 0 0 60px rgba(0, 0, 0, 0.65);
       border-inline: 1px solid var(--border-soft);
       overflow: hidden;
+      overscroll-behavior: none;
     }
 
     .app-shell.wide-mode {
@@ -661,11 +664,13 @@
       min-height: 0;
       position: relative;
       z-index: 10;
-      padding: 9px 12px 9px;
+      padding: 8px 11px 8px;
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 8px;
       overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
     }
 
     /* Full-Width Summary Card (ONLY: الوارد | المنصرف | المتبقي) */
@@ -803,10 +808,11 @@
     .cards-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      grid-auto-rows: 1fr;
-      gap: 8px;
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 7px;
       flex: 1;
       min-height: 0;
+      overflow: hidden;
       perspective: 900px;
     }
 
@@ -1488,7 +1494,34 @@
       .chart-box, .panel, .mini-stat { border-color: #cbd5e1 !important; background: #fff !important; color: #000 !important; }
       .rep-table th, .rep-table td { color: #000 !important; border-color: #cbd5e1 !important; }
     }
+
+    .chart-pick-card.active {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 2px var(--accent-glow), var(--shadow-card) !important;
+      transform: translateY(-1px);
+    }
+    .chart-pick-card {
+      min-height: 92px;
+      padding: 8px 5px;
+      cursor: pointer;
+    }
+    .reset-confirm-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.08);
+    }
+    .reset-confirm-box.show { display: flex; }
   </style>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="MEDORA" />
+  <meta name="theme-color" content="#0b5f66" />
 </head>
 <body>
   <div class="app-shell" id="appShell">
@@ -1844,7 +1877,8 @@
     /* ============================================================
        MEDORA — STATE, THEMES & DATA ENGINE
        ============================================================ */
-    const STORAGE_KEY = 'medora_rafa_state_v2';
+    const STORAGE_KEY = 'medora_rafa_clean_v3';
+    const COMPANION_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1K-GqKSZKSdT2jaumzS0S8u8LuwZiZtY7_2eBilGdUo8/edit';
     const THEME_KEY = 'medora_rafa_theme_v2';
 
     const THEMES = [
@@ -1898,11 +1932,6 @@
     }
 
     function defaultState() {
-      const today = todayISO();
-      const yest = offsetISO(1);
-      const d3 = offsetISO(3);
-      const d9 = offsetISO(9);
-
       return {
         settings: {
           centerName: 'مجمع رفا الطبي الحديث',
@@ -1912,19 +1941,17 @@
           stampImage: '',
           signatureData: '',
           currency: 'ج.س',
-          openingBankak: 450000,
-          openingCash: 185000,
-          sheetUrl: '',
-          sheetAutoSync: false
+          openingBankak: 0,
+          openingCash: 0,
+          sheetUrl: COMPANION_SHEET_URL,
+          sheetAutoSync: false,
+          dbProvider: 'supabase',
+          dbUrl: '',
+          dbKey: ''
         },
-        partners: [
-          { id: 'pt1', name: 'الشريك الأول', pct: 50 },
-          { id: 'pt2', name: 'الشريك الثاني', pct: 30 },
-          { id: 'pt3', name: 'احتياطي المركز', pct: 20 }
-        ],
+        partners: [],
         users: [
-          { id: 'u1', name: 'المالك (الإدارة)', role: 'مالك', perms: ['all'], link: '' },
-          { id: 'u2', name: 'محاسب الفترة الصباحية', role: 'محاسب', perms: ['الأيام', 'الخزينة', 'التقارير'], link: '' }
+          { id: 'u1', name: 'المالك (الإدارة)', role: 'مالك', perms: ['all'], link: '' }
         ],
         departments: [
           { id: 'dep-doc', name: 'مقابلة الطبيب',   icon: '🩺' },
@@ -1937,43 +1964,12 @@
           { id: 'dep-int', name: 'عيادة الباطنية',  icon: '🫀' },
           { id: 'dep-adm', name: 'وارد إداري',      icon: '🏛️' }
         ],
-        createdDays: [today, yest, d3, d9],
-        transactions: [
-          { id: 't1',  date: today, type: 'in',  deptId: 'dep-doc', category: 'مقابلة الطبيب',   method: 'bankak', amount: 85000,  note: 'كشف صباحي' },
-          { id: 't2',  date: today, type: 'in',  deptId: 'dep-lab', category: 'المعمل',          method: 'cash',   amount: 62000,  note: 'فحوصات عامة' },
-          { id: 't3',  date: today, type: 'in',  deptId: 'dep-phr', category: 'الصيدلية',        method: 'bankak', amount: 140000, note: 'مبيعات الصيدلية' },
-          { id: 't4',  date: today, type: 'in',  deptId: 'dep-obg', category: 'النساء والتوليد', method: 'bankak', amount: 95000,  note: 'متابعة وحالات' },
-          { id: 't5',  date: today, type: 'in',  deptId: 'dep-eye', category: 'عيادة العيون',    method: 'cash',   amount: 48000,  note: 'فحص نظر' },
-          { id: 't6',  date: today, type: 'in',  deptId: 'dep-nrs', category: 'التمريض',         method: 'cash',   amount: 27000,  note: 'دربات وغيارات' },
-          { id: 't7',  date: today, type: 'in',  deptId: 'dep-srg', category: 'عيادة الجراحة',   method: 'bankak', amount: 70000,  note: 'جراحة صغرى' },
-          { id: 't8',  date: today, type: 'in',  deptId: 'dep-int', category: 'عيادة الباطنية',  method: 'cash',   amount: 55000,  note: 'استشارات' },
-          { id: 't9',  date: today, type: 'out', deptId: 'dep-adm', category: 'وجبة الفطور / ضيافة', method: 'cash', amount: 18000, note: 'فطور الطاقم' },
-          { id: 't10', date: today, type: 'out', deptId: 'dep-phr', category: 'شراء أدوية وفواتيرها', method: 'bankak', amount: 95000, note: 'فاتورة أدوية طارئة' },
-          { id: 't11', date: today, type: 'out', deptId: 'dep-adm', category: 'اتصالات وإنترنت', method: 'bankak', amount: 15000, note: 'خدمة إنترنت المركز' },
-          { id: 't12', date: today, type: 'out', deptId: 'dep-eye', category: 'مستحقات أطباء وعيادات', method: 'bankak', amount: 24000, note: 'دفعة عيادة العيون' },
-          { id: 't13', date: yest,  type: 'in',  deptId: 'dep-phr', category: 'الصيدلية', method: 'cash', amount: 112000, note: 'مبيعات أمس' },
-          { id: 't14', date: yest,  type: 'in',  deptId: 'dep-lab', category: 'المعمل', method: 'bankak', amount: 54000, note: 'تحاليل أمس' },
-          { id: 't15', date: yest,  type: 'out', deptId: 'dep-adm', category: 'نظافة', method: 'cash', amount: 12000, note: 'مواد نظافة' },
-          { id: 't16', date: d3,    type: 'in',  deptId: 'dep-doc', category: 'مقابلة الطبيب', method: 'bankak', amount: 125000, note: 'عيادات عامة' },
-          { id: 't17', date: d3,    type: 'out', deptId: 'dep-adm', category: 'صيانة وعمال', method: 'cash', amount: 22000, note: 'فطور عمال وصيانة' },
-          { id: 't18', date: d9,    type: 'in',  deptId: 'dep-adm', category: 'وارد إداري', method: 'bankak', amount: 65000, note: 'تأمينات وشهادات' },
-          { id: 't19', date: d9,    type: 'out', deptId: 'dep-int', category: 'مستحقات أطباء وعيادات', method: 'bankak', amount: 30000, note: 'نسبة كشف' }
-        ],
-        staff: [
-          { id: 'st1', name: 'دكتور هاني', role: 'نسبة طبيب', amount: 65000, deptId: 'dep-doc', status: 'due', lastDate: today },
-          { id: 'st2', name: 'دكتورة ماجدة (عيادة العيون)', role: 'نسبة طبيب', amount: 48000, deptId: 'dep-eye', status: 'paid', lastDate: today },
-          { id: 'st3', name: 'الحارس', role: 'مرتب شهري', amount: 120000, deptId: 'dep-adm', status: 'due', lastDate: today }
-        ],
-        purchases: [
-          { id: 'pu1', date: today, supplier: 'شركة النيل للأدوية', item: 'فاتورة أدوية ومحاليل وريدية', amount: 95000, method: 'bankak', status: 'paid' },
-          { id: 'pu2', date: yest,  supplier: 'مخازن الشفاء الطبية', item: 'مستهلكات معمل وكيتس فحص', amount: 58000, method: 'bankak', status: 'due' }
-        ],
+        createdDays: [],
+        transactions: [],
+        staff: [],
+        purchases: [],
         closedDays: [],
-        notifications: [
-          { id: 'n1', title: 'تذكير إغلاق اليومية', body: 'لم يتم إغلاق يومية اليوم بعد وترحيل الرصيد تلقائياً.', time: 'الآن' },
-          { id: 'n2', title: 'مستحقات قيد الصرف', body: 'يوجد 2 بند في الأطباء والرواتب بحالة متبقي.', time: 'قبل ساعة' },
-          { id: 'n3', title: 'بيانات تجريبية جاهزة', body: 'يمكنك تصفير البيانات والبدء الفعلي من الإعدادات.', time: 'اليوم' }
-        ]
+        notifications: []
       };
     }
 
@@ -1988,6 +1984,7 @@
     let deptChart = null;
     let chartsPeriod = 'month';
     let selectedChartDeptId = null;
+    let selectedChartTarget = 'center'; // 'center' | 'best' | dept.id
     let profitsPeriod = 'month';
     let extraCharts = [];
     let pageStack = [];
@@ -1997,10 +1994,20 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (!parsed.createdDays) parsed.createdDays = [todayISO()];
-          if (!parsed.settings.sheetUrl) parsed.settings.sheetUrl = '';
-          if (!parsed.partners) parsed.partners = [{ id: 'pt1', name: 'الشريك الأول', pct: 50 }, { id: 'pt2', name: 'الشريك الثاني', pct: 50 }];
-          if (!parsed.users) parsed.users = [{ id: 'u1', name: 'المالك (الإدارة)', role: 'مالك', perms: ['all'], link: '' }];
+          if (!Array.isArray(parsed.createdDays)) parsed.createdDays = [];
+          if (!Array.isArray(parsed.transactions)) parsed.transactions = [];
+          if (!Array.isArray(parsed.staff)) parsed.staff = [];
+          if (!Array.isArray(parsed.purchases)) parsed.purchases = [];
+          if (!Array.isArray(parsed.partners)) parsed.partners = [];
+          if (!Array.isArray(parsed.notifications)) parsed.notifications = [];
+          if (!Array.isArray(parsed.users) || !parsed.users.length) {
+            parsed.users = [{ id: 'u1', name: 'المالك (الإدارة)', role: 'مالك', perms: ['all'], link: '' }];
+          }
+          if (!parsed.settings) parsed.settings = defaultState().settings;
+          if (parsed.settings.sheetUrl === undefined) parsed.settings.sheetUrl = COMPANION_SHEET_URL;
+          if (!parsed.settings.dbProvider) parsed.settings.dbProvider = 'supabase';
+          if (parsed.settings.dbUrl === undefined) parsed.settings.dbUrl = '';
+          if (parsed.settings.dbKey === undefined) parsed.settings.dbKey = '';
           return parsed;
         }
       } catch (e) {}
@@ -3103,8 +3110,43 @@
     function renderChartsPage() {
       pageTitleEl.textContent = 'المخططات';
       const periodFilter = getChartsPeriodFilter(chartsPeriod);
-      const filteredTxs = state.transactions.filter(periodFilter);
-      const centerSeries = groupSeriesByDate(filteredTxs);
+      const filteredAll = state.transactions.filter(periodFilter);
+
+      // Determine best department for this year
+      const yearISO = todayISO().slice(0, 4);
+      const yearTxs = state.transactions.filter(t => t.date.slice(0, 4) === yearISO);
+      let bestDept = state.departments[0] || null;
+      let bestNet = -Infinity;
+      state.departments.forEach(d => {
+        const inc = yearTxs.filter(t => t.type === 'in' && t.deptId === d.id).reduce((sum, t) => sum + Number(t.amount), 0);
+        const exp = yearTxs.filter(t => t.type === 'out' && t.deptId === d.id).reduce((sum, t) => sum + Number(t.amount), 0);
+        if (inc - exp > bestNet) { bestNet = inc - exp; bestDept = d; }
+      });
+
+      // Resolve active selection for the pinned top chart
+      let activeTitle = 'مسار المركز الكلي';
+      let activeIcon = '📈';
+      let targetTxs = filteredAll;
+      let isCenter = true;
+
+      if (selectedChartTarget === 'best' && bestDept) {
+        activeTitle = 'أفضل قسم: ' + bestDept.name;
+        activeIcon = '🏆';
+        targetTxs = filteredAll.filter(t => t.deptId === bestDept.id);
+        isCenter = false;
+      } else if (selectedChartTarget !== 'center' && selectedChartTarget !== 'best') {
+        const found = state.departments.find(d => d.id === selectedChartTarget);
+        if (found) {
+          activeTitle = 'مسار قسم: ' + found.name;
+          activeIcon = found.icon;
+          targetTxs = filteredAll.filter(t => t.deptId === found.id);
+          isCenter = false;
+        } else {
+          selectedChartTarget = 'center';
+        }
+      }
+
+      const series = groupSeriesByDate(targetTxs);
       const periodLabels = [
         { id: 'day', label: 'اليوم' },
         { id: 'month', label: 'الشهر' },
@@ -3112,20 +3154,21 @@
         { id: 'all', label: 'التأسيس' }
       ];
 
-      // Create fixed pinned top container right under page header (outside scrolling pageBody!)
+      // Create/refresh fixed pinned top display right under page header
       clearChartsPinned();
       const pinned = document.createElement('div');
       pinned.id = 'chartsPinnedHost';
       pinned.className = 'charts-pinned-top';
       pinned.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <strong style="font-size:11.5px;color:var(--accent);">📈 مؤشر أداء المركز الكلي</strong>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <strong style="font-size:11.5px;color:var(--accent);">${activeIcon} ${activeTitle}</strong>
           <div style="display:flex;gap:4px;">
             ${periodLabels.map(p => `<button class="tab-btn ${chartsPeriod === p.id ? 'active' : ''}" data-chp="${p.id}" style="padding:3px 9px;font-size:10px;">${p.label}</button>`).join('')}
           </div>
         </div>
-        <div class="charts-center-box">
+        <div class="charts-center-box" style="position:relative;">
           <canvas id="centerLineChart"></canvas>
+          ${targetTxs.length === 0 ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text-muted);pointer-events:none;background:transparent;">لا توجد حركات مسجلة بعد لعرض المسار</div>` : ''}
         </div>
       `;
       pageBodyEl.parentNode.insertBefore(pinned, pageBodyEl);
@@ -3137,41 +3180,34 @@
         });
       });
 
-      // Determine best department for this year
-      const yearISO = todayISO().slice(0, 4);
-      const yearTxs = state.transactions.filter(t => t.date.slice(0, 4) === yearISO);
-      let bestDept = state.departments[0];
-      let bestNet = -Infinity;
-      state.departments.forEach(d => {
-        const inc = yearTxs.filter(t => t.type === 'in' && t.deptId === d.id).reduce((sum, t) => sum + Number(t.amount), 0);
-        const exp = yearTxs.filter(t => t.type === 'out' && t.deptId === d.id).reduce((sum, t) => sum + Number(t.amount), 0);
-        if (inc - exp > bestNet) { bestNet = inc - exp; bestDept = d; }
-      });
-
-      // 3-per-row grid: أفضل قسم للسنة + all departments
+      // Scrollable options below: المركز | أفضل قسم | each department (in-place switch!)
       pageBodyEl.innerHTML = `
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9px;">
-          <button class="nav-card dev-card" data-open-chart="${bestDept ? bestDept.id : ''}" data-best="1" style="min-height:106px;padding:10px 5px;">
-            <div class="icon-3d-pedestal" style="width:46px;height:46px;font-size:22px;">🏆</div>
-            <span class="card-title" style="font-size:10.8px;">أفضل قسم للسنة</span>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+          <button class="nav-card chart-pick-card ${selectedChartTarget === 'center' ? 'active' : ''}" data-chart-pick="center">
+            <div class="icon-3d-pedestal" style="width:44px;height:44px;font-size:21px;">📊</div>
+            <span class="card-title" style="font-size:11px;">المركز</span>
+          </button>
+          <button class="nav-card dev-card chart-pick-card ${selectedChartTarget === 'best' ? 'active' : ''}" data-chart-pick="best">
+            <div class="icon-3d-pedestal" style="width:44px;height:44px;font-size:21px;">🏆</div>
+            <span class="card-title" style="font-size:11px;">أفضل قسم</span>
           </button>
           ${state.departments.map(d => `
-            <button class="nav-card" data-open-chart="${d.id}" style="min-height:106px;padding:10px 5px;">
-              <div class="icon-3d-pedestal" style="width:46px;height:46px;font-size:22px;">${d.icon}</div>
+            <button class="nav-card chart-pick-card ${selectedChartTarget === d.id ? 'active' : ''}" data-chart-pick="${d.id}">
+              <div class="icon-3d-pedestal" style="width:44px;height:44px;font-size:21px;">${d.icon}</div>
               <span class="card-title" style="font-size:11px;">${d.name}</span>
             </button>
           `).join('')}
         </div>
       `;
 
-      pageBodyEl.querySelectorAll('[data-open-chart]').forEach(btn => {
+      pageBodyEl.querySelectorAll('[data-chart-pick]').forEach(btn => {
         btn.addEventListener('click', () => {
-          selectedChartDeptId = btn.dataset.openChart;
-          openPage('chartDeptDetail');
+          selectedChartTarget = btn.dataset.chartPick;
+          renderChartsPage();
         });
       });
 
-      // Draw Pinned Center Line Chart
+      // Draw the pinned top line chart
       if (typeof Chart === 'undefined') return;
       const cs = getComputedStyle(document.documentElement);
       const txtC = cs.getPropertyValue('--text').trim() || '#0f2a2e';
@@ -3182,16 +3218,19 @@
 
       const centerCanvas = document.getElementById('centerLineChart');
       if (centerCanvas) {
+        const datasets = isCenter
+          ? [
+              { label: 'الوارد', data: series.inc, borderColor: inC, backgroundColor: 'rgba(16,185,129,0.12)', tension: 0.35, fill: true, borderWidth: 2.2, pointRadius: 2.8 },
+              { label: 'المنصرف', data: series.out, borderColor: outC, tension: 0.35, fill: false, borderWidth: 2, pointRadius: 2.5 },
+              { label: 'الصافي', data: series.net, borderColor: accC, borderDash: [4, 3], tension: 0.35, fill: false, borderWidth: 2, pointRadius: 2.5 }
+            ]
+          : [
+              { label: 'مسار القسم', data: series.net, borderColor: accC, backgroundColor: 'rgba(11,95,102,0.16)', fill: true, tension: 0.35, borderWidth: 2.6, pointRadius: 3.4 }
+            ];
+
         extraCharts.push(new Chart(centerCanvas.getContext('2d'), {
           type: 'line',
-          data: {
-            labels: centerSeries.labels,
-            datasets: [
-              { label: 'الوارد', data: centerSeries.inc, borderColor: inC, backgroundColor: 'rgba(16,185,129,0.12)', tension: 0.35, fill: true, borderWidth: 2.2, pointRadius: 2.8 },
-              { label: 'المنصرف', data: centerSeries.out, borderColor: outC, tension: 0.35, fill: false, borderWidth: 2, pointRadius: 2.5 },
-              { label: 'الصافي', data: centerSeries.net, borderColor: accC, borderDash: [4, 3], tension: 0.35, fill: false, borderWidth: 2, pointRadius: 2.5 }
-            ]
-          },
+          data: { labels: series.labels, datasets },
           options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -3872,8 +3911,45 @@
                 <button class="btn-primary" id="btnSaveSheet" style="padding:10px;">حفظ رابط الشيت</button>
                 <button class="btn-secondary" id="btnClearSheet">فصل الرابط</button>
               </div>
+              ${sheetConnected ? `<a href="${state.settings.sheetUrl}" target="_blank" rel="noopener" class="btn-secondary" style="text-align:center;text-decoration:none;display:block;padding:8px;font-size:11.5px;">📊 فتح شيت قوقل المرافق ↗</a>` : ''}
               <div style="font-size:10.5px;color:var(--text-muted);line-height:1.6;">
-                تم تجهيز الحقل لحفظ رابط الشيت تمهيداً لربط المزامنة التلقائية مع خادم API لاحقاً.
+                تم ربط رابط الشيت المرافق الخاص بـ MEDORA وجاهز للمزامنة.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2b. Database Connection Accordion (URL / API Key) -->
+        <div class="accordion">
+          <button class="acc-header" data-acc>
+            <span class="acc-header-left"><span>🗄️</span><span>ربط قاعدة البيانات (URL / Key)</span></span>
+            ${chev}
+          </button>
+          <div class="acc-body">
+            <div class="acc-inner">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;">
+                <span>حالة القاعدة:</span>
+                <span class="status-chip ${(state.settings.dbUrl && state.settings.dbKey) ? 'paid' : 'due'}">${(state.settings.dbUrl && state.settings.dbKey) ? 'تم الحفظ والربط' : 'غير مربوطة'}</span>
+              </div>
+              <div class="form-group">
+                <label>نوع قاعدة البيانات</label>
+                <select id="setDbProvider">
+                  <option value="supabase" ${state.settings.dbProvider === 'supabase' ? 'selected' : ''}>Supabase</option>
+                  <option value="firebase" ${state.settings.dbProvider === 'firebase' ? 'selected' : ''}>Firebase</option>
+                  <option value="rest" ${state.settings.dbProvider === 'rest' ? 'selected' : ''}>REST API مخصص</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>رابط قاعدة البيانات (Database URL)</label>
+                <input type="url" id="setDbUrl" value="${state.settings.dbUrl || ''}" placeholder="https://xxxx.supabase.co" dir="ltr" />
+              </div>
+              <div class="form-group">
+                <label>مفتاح الربط (API Key / Token)</label>
+                <input type="password" id="setDbKey" value="${state.settings.dbKey || ''}" placeholder="أدخل مفتاح الربط السري..." dir="ltr" />
+              </div>
+              <div class="form-row">
+                <button class="btn-primary" id="btnSaveDb" style="padding:10px;">حفظ الربط</button>
+                <button class="btn-secondary" id="btnClearDb">فصل القاعدة</button>
               </div>
             </div>
           </div>
@@ -4022,7 +4098,7 @@
           </div>
         </div>
 
-        <!-- 5. Backup & Reset Accordion -->
+        <!-- 5. Backup Accordion -->
         <div class="accordion">
           <button class="acc-header" data-acc>
             <span class="acc-header-left"><span>💾</span><span>النسخ الاحتياطي وإدارة البيانات</span></span>
@@ -4031,9 +4107,35 @@
           <div class="acc-body">
             <div class="acc-inner">
               <button class="btn-secondary" id="btnBackupJSON">📥 تحميل نسخة احتياطية JSON</button>
-              <button class="btn-danger" id="btnResetDemo" style="padding:10px;font-size:12px;">🔄 إعادة ضبط البيانات التجريبية</button>
+              <div class="form-group">
+                <label>استيراد نسخة احتياطية JSON</label>
+                <input type="file" id="importJsonFile" accept="application/json,.json" style="padding:6px;" />
+              </div>
               <div style="font-size:10.5px;color:var(--text-muted);text-align:center;">
-                البيانات محفوظة محلياً داخل المتصفح.
+                البيانات محفوظة محلياً داخل المتصفح بدون أي بيانات تجريبية.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Reset App Accordion (Dedicated Collapsible Bar) -->
+        <div class="accordion">
+          <button class="acc-header" data-acc>
+            <span class="acc-header-left"><span>🗑️</span><span style="color:#ef4444;">تصفير التطبيق</span></span>
+            ${chev}
+          </button>
+          <div class="acc-body">
+            <div class="acc-inner">
+              <div style="font-size:11px;color:var(--text-muted);line-height:1.6;">
+                سيؤدي التصفير إلى مسح جميع الأيام والسجلات والأطباء والمشتريات والشركاء والإشعارات وإعادة الأرصدة إلى الصفر.
+              </div>
+              <button class="btn-danger" id="btnOpenResetConfirm" style="padding:10px;font-size:12px;">🔄 تصفير جميع بيانات التطبيق</button>
+              <div class="reset-confirm-box" id="resetConfirmBox">
+                <strong style="font-size:11.5px;color:#ef4444;text-align:center;">هل أنت متأكد من تصفير التطبيق بالكامل؟</strong>
+                <div class="form-row">
+                  <button class="btn-danger" id="btnConfirmResetApp" style="padding:9px;font-size:11.5px;">نعم، صفّر الآن</button>
+                  <button class="btn-secondary" id="btnCancelResetApp" style="padding:9px;font-size:11.5px;">إلغاء</button>
+                </div>
               </div>
             </div>
           </div>
@@ -4209,10 +4311,80 @@
         showToast('تم تحميل النسخة الاحتياطية ✓');
       });
 
-      document.getElementById('btnResetDemo').addEventListener('click', () => {
-        state = defaultState();
+      // Database Connection (URL / Key)
+      document.getElementById('btnSaveDb').addEventListener('click', () => {
+        const provider = document.getElementById('setDbProvider').value;
+        const dbUrl = document.getElementById('setDbUrl').value.trim();
+        const dbKey = document.getElementById('setDbKey').value.trim();
+        if (!dbUrl || !dbKey) return showToast('أدخل رابط قاعدة البيانات ومفتاح الربط معاً');
+        state.settings.dbProvider = provider;
+        state.settings.dbUrl = dbUrl;
+        state.settings.dbKey = dbKey;
         saveState();
-        showToast('تمت إعادة ضبط البيانات ✓');
+        showToast('تم حفظ إعدادات قاعدة البيانات ✓');
+        renderSettingsPage();
+      });
+
+      document.getElementById('btnClearDb').addEventListener('click', () => {
+        state.settings.dbUrl = '';
+        state.settings.dbKey = '';
+        saveState();
+        showToast('تم فصل قاعدة البيانات');
+        renderSettingsPage();
+      });
+
+      // Import JSON backup
+      document.getElementById('importJsonFile').addEventListener('change', (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const imported = JSON.parse(r.result);
+            if (imported && typeof imported === 'object' && imported.settings) {
+              state = imported;
+              saveState();
+              showToast('تم استيراد النسخة الاحتياطية ✓');
+              renderHome();
+              renderSettingsPage();
+            } else {
+              showToast('ملف النسخة الاحتياطية غير صالح');
+            }
+          } catch (err) {
+            showToast('تعذر قراءة الملف');
+          }
+        };
+        r.readAsText(f);
+      });
+
+      // Dedicated Reset App two-step inline confirmation
+      document.getElementById('btnOpenResetConfirm').addEventListener('click', () => {
+        document.getElementById('resetConfirmBox').classList.add('show');
+      });
+      document.getElementById('btnCancelResetApp').addEventListener('click', () => {
+        document.getElementById('resetConfirmBox').classList.remove('show');
+      });
+      document.getElementById('btnConfirmResetApp').addEventListener('click', () => {
+        const keepSheet = state.settings.sheetUrl;
+        const keepLogo = state.settings.orgLogo;
+        const keepStamp = state.settings.stampImage;
+        const keepSig = state.settings.signatureData;
+        const keepDbProvider = state.settings.dbProvider;
+        const keepDbUrl = state.settings.dbUrl;
+        const keepDbKey = state.settings.dbKey;
+        state = defaultState();
+        state.settings.sheetUrl = keepSheet || COMPANION_SHEET_URL;
+        state.settings.orgLogo = keepLogo || '';
+        state.settings.stampImage = keepStamp || '';
+        state.settings.signatureData = keepSig || '';
+        state.settings.dbProvider = keepDbProvider || 'supabase';
+        state.settings.dbUrl = keepDbUrl || '';
+        state.settings.dbKey = keepDbKey || '';
+        selectedDay = todayISO();
+        selectedChartTarget = 'center';
+        saveState();
+        renderHome();
+        showToast('تم تصفير التطبيق بالكامل بنجاح ✓');
         renderSettingsPage();
       });
     }
@@ -4250,7 +4422,7 @@
   </script>
   <script src="https://future-owner-api2.mohmedballa777.workers.dev/future-connect.js" data-app="warehouse"></script>
   <script>
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
